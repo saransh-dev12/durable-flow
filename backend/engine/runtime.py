@@ -311,7 +311,9 @@ def _lock_live_task(run_id: uuid.UUID) -> Task | None:
         if pointer is None:
             return None
         task = Task.objects.select_for_update().get(pk=pointer)
-        if Run.objects.filter(pk=run_id, current_task_id=pointer).exists():
+        # The run row is locked as well, so every writer of the run serialises on it.
+        run = Run.objects.select_for_update().get(pk=run_id)
+        if run.current_task_id == pointer:
             return task
     raise RunNotActive("the run is changing too quickly; retry the request")
 
@@ -319,7 +321,9 @@ def _lock_live_task(run_id: uuid.UUID) -> Task | None:
 def _lock_claim(claim: Claim, now: datetime) -> tuple[Task, Run] | None:
     """Lock the claimed task. Returns None, after recording the rejection, if the fence is stale."""
     task = Task.objects.select_for_update().get(pk=claim.task_id)
-    run = Run.objects.get(pk=task.run_id)
+    # A stale claim's task is not the run's live task, so the task lock alone does not serialise
+    # writers. Locking the run row does, and it is taken after the task lock everywhere.
+    run = Run.objects.select_for_update().get(pk=task.run_id)
     if task.status == TaskStatus.CLAIMED and task.fence == claim.fence:
         return task, run
     _event(
@@ -420,7 +424,7 @@ def claim_next(worker_id: str, lease_seconds: float) -> Claim | None:
             )
             if task is None:
                 return None
-            run = Run.objects.get(pk=task.run_id)
+            run = Run.objects.select_for_update().get(pk=task.run_id)
             if task.status == TaskStatus.CLAIMED:
                 previous = _current_attempt(task)
                 holder = task.lease_owner or "unknown worker"
