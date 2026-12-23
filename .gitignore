@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Node / frontend
+web/node_modules/
+web/dist/
+
+# Local output
+bench-results/
+*.log
+.DS_Store
