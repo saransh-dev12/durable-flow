@@ -5,6 +5,8 @@ written in Python. Each run and each step attempt is a row. Workers claim work w
 `SELECT ... FOR UPDATE SKIP LOCKED`, hold it under a lease, and commit results under a fencing token.
 The demo is a campus-hiring application pipeline plus a fault-injection workflow, shown in a React console.
 
+**Live demo:** https://durable-flow-six.vercel.app. The login page shows a read-only demo account.
+
 ## The problem
 
 Background work has to survive crashes, retries and duplicate requests. An application may wait days
@@ -68,7 +70,7 @@ are not guaranteed.
 | A signal arrives before the run waits for it | It is buffered if the workflow can still reach that signal. Otherwise the request gets 409. | `test_signals.py` |
 | Several workers poll at once | Claims use `SKIP LOCKED`, so each task is claimed by one worker at a time. | `test_concurrency.py` (8 threads, 40 runs) |
 | The database is unavailable | Requests fail. Transactions mean no partial transition is written. Workers retry on the next poll. | Not tested with a real outage. |
-| Ticks stop arriving (serverless deployment) | Timers and retries wait for the next tick. The delay depends on the scheduler; GitHub can run scheduled workflows late. | Not tested in production. |
+| Ticks stop arriving (serverless deployment) | Timers and retries wait for the next tick. The delay depends on the scheduler; GitHub can run scheduled workflows late. | Not tested. |
 
 ## Run it locally with Docker Compose
 
@@ -132,6 +134,7 @@ The Vite development server was not exercised during verification. The productio
 | `TICK_SECRET` | empty (tick disabled) | Bearer token for `POST /api/tick` |
 | `INLINE_TICK_AFTER_WRITE` | `false` | Run a bounded tick after each write request. Used on Vercel. |
 | `TICK_BUDGET_SECONDS` | `5` | Time limit for one tick |
+| `MAX_HOLD_SECONDS` | `600` | Longest the fault demo's `hang` step holds. Use `8` on Vercel. |
 | `TICK_MAX_TASKS` | `25` | Task limit for one tick |
 | `DURABLE_LEASE_SECONDS` | `30` | How long a claim is held without a heartbeat |
 | `DURABLE_HEARTBEAT_SECONDS` | `10` | How often a running handler renews its lease |
@@ -155,9 +158,9 @@ the static app behind a reverse proxy that forwards `/api/` (see `web/nginx.conf
 configuration with the strongest guarantees, because workers poll continuously, timers fire on time, and a
 dead worker's step is recovered within its lease.
 
-### Vercel and Neon (prepared, not deployed)
+### Vercel and Neon
 
-The repository is prepared for Vercel. `vercel.json` builds `web/` into `web/dist` and routes `/api/*` to
+The live demo runs this way. `vercel.json` builds `web/` into `web/dist` and routes `/api/*` to
 the Python function in `api/index.py`, which exposes the Django WSGI application. `requirements.txt`
 is generated from `uv.lock` with `make requirements`. `.vercelignore` keeps `.env` out of the upload.
 
@@ -169,8 +172,9 @@ Serverless changes how steps run, and the difference matters:
   workflows later than asked.
 - **The tick budget is checked between tasks, not during one.** A handler that runs longer than the
   function's `maxDuration` is killed and retried, and never completes on Vercel.
+- **Steps run inside a web request** (`INLINE_TICK_AFTER_WRITE`), so set `MAX_HOLD_SECONDS=8` to keep the
+  fault demo's `hang` mode inside the function limit.
 - **The demo viewer can read every run**, including inputs and signal payloads. Enter synthetic data only.
-  Timers have no finer precision than that.
 - **Each tick is bounded** by `TICK_BUDGET_SECONDS`, `TICK_MAX_TASKS` and the function's `maxDuration`
   (30 seconds in `vercel.json`).
 - **Leases still decide correctness.** A tick that dies in the middle of a step is recovered by a later
@@ -178,7 +182,7 @@ Serverless changes how steps run, and the difference matters:
 - **Connections.** Neon's direct connection string runs migrations. The pooled one serves the app, with
   `DB_DISABLE_PREPARED_STATEMENTS=1` and `DB_CONN_MAX_AGE=0`.
 
-Steps to deploy (none of these has been run from this repository):
+Steps to deploy:
 
 1. **Neon.** Create a project. Note the direct and the pooled connection strings, both with `sslmode=require`.
 2. **Migrate and seed**, using the direct string:
@@ -222,8 +226,9 @@ Steps to deploy (none of these has been run from this repository):
 - **The web console has no automated browser tests.** It is type-checked, built, and exercised through the
   API by `make e2e`. Its accessibility follows from its structure (labels, headings, table captions, a skip
   link, visible focus). It has not been audited with an accessibility tool.
-- **Vercel and Neon were not exercised.** The deploy files and steps are written and the Python entry point was
-  called locally, but a deployment has not been made.
+- **The deployed check is narrower than the local one.** `python3 scripts/e2e.py --base <url> --serverless`
+  passed 16 of 16 against the live demo. It skips cancelling a running step and killing a worker, which need a
+  long-running worker; `make e2e` covers both locally.
 - **One database, one region.** Backups and restores are the database provider's.
 
 ## Repository layout

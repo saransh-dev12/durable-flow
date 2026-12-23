@@ -77,6 +77,8 @@ class Session:
         self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
     ) -> tuple[int, Any]:
         request_headers = {"Accept": "application/json", **(headers or {})}
+        # Browsers send Origin on writes; Django's CSRF check needs it over HTTPS.
+        request_headers.setdefault("Origin", self.base)
         data = None
         if body is not None:
             data = json.dumps(body).encode()
@@ -363,6 +365,16 @@ def scenario_permanent(operator: Session, report: Report) -> None:
     report.ok("permanent error is dead-lettered on the first attempt")
 
 
+def scenario_cancel_waiting(operator: Session, report: Report) -> None:
+    run = create(operator, "application_pipeline", application(f"cand-e2e-{uuid.uuid4().hex[:8]}"))
+    run_id = run["id"]
+    wait_at_step(operator, run_id, "waiting", "review")
+    status, _ = operator.post(f"/api/runs/{run_id}/cancel")
+    expect(status == 200, f"cancel returned HTTP {status}")
+    wait_for_status(operator, run_id, "cancelled", timeout=60)
+    report.ok("cancelling a run that waits for review ends it as cancelled")
+
+
 def scenario_cancel(operator: Session, report: Report) -> None:
     run = create(
         operator,
@@ -450,6 +462,11 @@ def main() -> int:
         "--env", default=str(ROOT / ".env"), help="file with OPERATOR_PASSWORD and TICK_SECRET"
     )
     parser.add_argument("--skip-kill", action="store_true", help="skip the docker kill scenario")
+    parser.add_argument(
+        "--serverless",
+        action="store_true",
+        help="no long-running worker: cancel a waiting run and skip the docker kill scenario",
+    )
     args = parser.parse_args()
 
     env = read_env(Path(args.env))
@@ -461,8 +478,11 @@ def main() -> int:
         scenario_transient(operator, report)
         scenario_dead_letter_and_replay(operator, report)
         scenario_permanent(operator, report)
-        scenario_cancel(operator, report)
-        if not args.skip_kill:
+        if args.serverless:
+            scenario_cancel_waiting(operator, report)
+        else:
+            scenario_cancel(operator, report)
+        if not (args.skip_kill or args.serverless):
             scenario_worker_killed(operator, report)
         scenario_dashboard(viewer, report)
         scenario_tick(args.base, env, report)

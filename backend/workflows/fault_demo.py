@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.conf import settings
 from engine.context import StepContext
 from engine.definitions import RetryPolicy, Workflow, sleep, step, wait_for_signal
 from engine.errors import PermanentError
@@ -82,7 +83,8 @@ def flaky(ctx: StepContext, prepared: Prepared) -> Flaky:
     if plan.mode == "transient" and ctx.attempt <= plan.failing_attempts:
         raise InjectedFault(f"transient fault injected on attempt {ctx.attempt}")
     if plan.mode == "hang" and ctx.attempt <= plan.hang_attempts:
-        deadline = time.monotonic() + plan.hold_seconds
+        hold = min(plan.hold_seconds, settings.DURABLE["MAX_HOLD_SECONDS"])
+        deadline = time.monotonic() + hold
         while time.monotonic() < deadline and not ctx.cancel_requested:
             time.sleep(0.1)
     return Flaky(survived_attempt=ctx.attempt)

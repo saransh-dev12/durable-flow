@@ -119,6 +119,8 @@ DURABLE = {
     "TICK_MAX_TASKS": env_int("TICK_MAX_TASKS", 25),
     # Serverless deployments have no always-on worker, so writes run a short tick themselves.
     "INLINE_TICK_AFTER_WRITE": env_bool("INLINE_TICK_AFTER_WRITE", default=False),
+    # Caps the fault demo\'s "hang" mode. Keep it low where steps run inside a web request.
+    "MAX_HOLD_SECONDS": env_float("MAX_HOLD_SECONDS", 600),
 }
 
 TICK_SECRET = os.environ.get("TICK_SECRET", "")
