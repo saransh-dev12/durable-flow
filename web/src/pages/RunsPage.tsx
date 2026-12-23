@@ -4,12 +4,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { StatusBadge } from "../components/StatusBadge";
-import { STATUS_LABELS, errorMessage, formatClock, formatShort, formatTime, stageLabel } from "../format";
-import type { RunPage, RunSummary, WorkflowInfo } from "../types";
+import { STATUS_LABELS, errorMessage, formatShort, formatTime, stageLabel } from "../format";
+import type { RunDetail, RunPage, RunSummary, WorkflowInfo } from "../types";
 
 const PAGE_SIZE = 25;
 const STATUSES = ["queued", "running", "sleeping", "waiting", "succeeded", "dead_lettered", "cancelled"];
-const ROLES = ["backend", "data", "frontend", "platform"];
 
 interface Filters {
   status: string;
@@ -44,13 +43,29 @@ function queryFrom(params: URLSearchParams): string {
   return out.toString();
 }
 
-/** A table cell for a label that only some workflows set. Empty ones are dropped from the phone layout. */
-function Label({ className, value }: { className: string; value: string | undefined }) {
-  return (
-    <td role="cell" className={value ? className : "is-empty"}>
-      {value ?? "—"}
-    </td>
-  );
+/** What a run is about: the candidate for an application, the injected fault for a fault demo. */
+function subject({ labels }: RunSummary): string {
+  if (labels.candidate_ref) {
+    return [labels.candidate_ref, labels.university, labels.role].filter(Boolean).join(" · ");
+  }
+  return Object.entries(labels)
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(" · ");
+}
+
+/**
+ * The newest run in which a worker was actually lost and another took over, if there is one. Checked
+ * against the attempts, so the link never promises a recovery that did not happen.
+ */
+async function findRecovery(): Promise<string | null> {
+  const page = await api.get<RunPage>("/api/runs?workflow=fault_demo&limit=50");
+  for (const run of page.results.filter((item) => item.labels.mode === "hang").slice(0, 5)) {
+    const detail = await api.get<RunDetail>(`/api/runs/${run.id}`);
+    if (detail.attempts.some((attempt) => attempt.outcome === "lease_expired")) {
+      return run.id;
+    }
+  }
+  return null;
 }
 
 export function RunsPage() {
@@ -62,7 +77,7 @@ export function RunsPage() {
   const [loaded, setLoaded] = useState<{ query: string; page: RunPage } | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [recovery, setRecovery] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   // The controls follow the address, so Back, a dashboard link and "Clear" all show what is applied.
@@ -75,6 +90,9 @@ export function RunsPage() {
       .get<{ workflows: WorkflowInfo[] }>("/api/workflows")
       .then((body) => setWorkflows(body.workflows))
       .catch(() => setWorkflows([]));
+    findRecovery()
+      .then(setRecovery)
+      .catch(() => setRecovery(null));
   }, []);
 
   useEffect(() => {
@@ -85,7 +103,6 @@ export function RunsPage() {
         if (!cancelled) {
           setLoaded({ query, page });
           setError(null);
-          setCheckedAt(new Date());
         }
       } catch (err) {
         if (!cancelled) {
@@ -101,15 +118,19 @@ export function RunsPage() {
     };
   }, [query, reloadKey]);
 
-  function apply(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyFilters(filters: Filters) {
     const next = new URLSearchParams();
-    for (const [key, value] of Object.entries(draft)) {
+    for (const [key, value] of Object.entries(filters)) {
       if (value.trim()) {
         next.set(key, value.trim());
       }
     }
     setParams(next);
+  }
+
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applyFilters(draft);
   }
 
   const data = loaded?.page ?? null;
@@ -135,13 +156,13 @@ export function RunsPage() {
     navigate(`/runs/${run.id}`);
   }
 
-  function select(key: keyof Filters, label: string, any: string, options: { value: string; label: string }[]) {
+  function select(key: "status" | "workflow", label: string, any: string, options: { value: string; label: string }[]) {
     return (
       <div className={`field filter-${key}`}>
         <label htmlFor={`f-${key}`} className="visually-hidden">
           {label}
         </label>
-        <select id={`f-${key}`} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
+        <select id={`f-${key}`} value={draft[key]} onChange={(e) => applyFilters({ ...draft, [key]: e.target.value })}>
           <option value="">{any}</option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -153,53 +174,56 @@ export function RunsPage() {
     );
   }
 
-  function input(key: keyof Filters, label: string, placeholder: string) {
-    return (
-      <div className={`field filter-${key}`}>
-        <label htmlFor={`f-${key}`} className="visually-hidden">
-          {label}
-        </label>
-        <input
-          id={`f-${key}`}
-          value={draft[key]}
-          placeholder={placeholder}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-        />
-      </div>
-    );
-  }
+  const current = filtersFrom(params);
 
   return (
     <>
       <div className="page-head">
-        <div>
-          <h1>Runs</h1>
-          <p className="page-sub">Every workflow execution, newest first. Open one to see each attempt, retry and recovery.</p>
-        </div>
-        {checkedAt && (
-          <p className={error ? "live tone-bad" : "live tone-ok"}>
-            {error ? "Not updating" : `Updated ${formatClock(checkedAt)}`}
+        <h1>Runs</h1>
+        {recovery && (
+          <p className="lede-link">
+            A worker died mid-step in <Link to={`/runs/${recovery}`}>run {recovery.slice(0, 8)}</Link>.
           </p>
         )}
       </div>
 
       <form className="filters" onSubmit={apply} aria-label="Filter runs">
-        {input("q", "Candidate or run ID", "Candidate or run ID")}
+        <div className="field filter-q">
+          <label htmlFor="f-q" className="visually-hidden">
+            Candidate or run ID
+          </label>
+          <input
+            id="f-q"
+            type="search"
+            value={draft.q}
+            placeholder="Candidate or run ID"
+            onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+          />
+        </div>
         {select("status", "Status", "Any status", STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] ?? value })))}
         {select("workflow", "Workflow", "Any workflow", workflows.map((item) => ({ value: item.name, label: item.name })))}
-        {input("stage", "Stage", "Stage, e.g. review")}
-        {input("university", "University", "University")}
-        {select("role", "Role", "Any role", ROLES.map((value) => ({ value, label: value })))}
-        <div className="filter-actions">
-          <button type="submit" className="button">
-            Apply filters
+        <button type="submit" className="button">
+          Search
+        </button>
+        {(["stage", "university", "role"] as const).map(
+          (key) =>
+            current[key] && (
+              <button
+                type="button"
+                key={key}
+                className="chip"
+                aria-label={`Remove the ${key} filter`}
+                onClick={() => applyFilters({ ...current, [key]: "" })}
+              >
+                {key}: {key === "stage" ? stageLabel(current[key]) : current[key]} <span aria-hidden="true">×</span>
+              </button>
+            ),
+        )}
+        {filtered && (
+          <button type="button" className="button button-quiet" onClick={() => setParams(new URLSearchParams())}>
+            Clear
           </button>
-          {filtered && (
-            <button type="button" className="button button-quiet" onClick={() => setParams(new URLSearchParams())}>
-              Clear
-            </button>
-          )}
-        </div>
+        )}
       </form>
 
       {error && data && (
@@ -208,7 +232,7 @@ export function RunsPage() {
         </p>
       )}
 
-      <section className="panel" aria-label="Results">
+      <section className="sheet" aria-label="Results">
         {!data && !error && <Skeleton rows={10} label="Loading runs…" />}
         {!data && error && (
           <ErrorState title="Could not load runs" message={error} onRetry={() => setReloadKey((key) => key + 1)} />
@@ -233,7 +257,7 @@ export function RunsPage() {
               <caption className="visually-hidden">Runs, newest first</caption>
               <thead role="rowgroup">
                 <tr role="row">
-                  {["Run", "Workflow", "Status", "Step", "Candidate", "University", "Role", "Created"].map((heading) => (
+                  {["Run", "Workflow", "Status", "Step", "Subject", "Created"].map((heading) => (
                     <th role="columnheader" scope="col" key={heading}>
                       {heading}
                     </th>
@@ -255,12 +279,12 @@ export function RunsPage() {
                       <StatusBadge status={run.status} />
                     </td>
                     <td role="cell" className="c-step">
-                      {run.current_step ? stageLabel(run.current_step) : "—"}
+                      {run.current_step ? <span className="mono">{run.current_step}</span> : "—"}
                       {run.outcome && run.outcome !== "completed" && <span className="muted"> · {run.outcome}</span>}
                     </td>
-                    <Label className="c-candidate mono" value={run.labels.candidate_ref} />
-                    <Label className="c-university" value={run.labels.university} />
-                    <Label className="c-role" value={run.labels.role} />
+                    <td role="cell" className="c-subject">
+                      {subject(run) || "—"}
+                    </td>
                     <td role="cell" className="c-created">
                       <time dateTime={run.created_at ?? undefined} title={formatTime(run.created_at)}>
                         {formatShort(run.created_at)}
@@ -273,9 +297,9 @@ export function RunsPage() {
           </div>
         )}
         {data && data.count > 0 && (
-          <div className="panel-foot">
+          <div className="sheet-foot">
             <p role="status">
-              Showing {first}–{last} of {count} runs.
+              {first}–{last} of {count} runs{error ? ", not updating" : ""}
             </p>
             <nav className="pager" aria-label="Pages">
               <button type="button" className="button button-small" disabled={offset === 0} onClick={() => goToOffset(offset - PAGE_SIZE)}>

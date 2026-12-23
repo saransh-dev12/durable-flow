@@ -1,0 +1,33 @@
+{
+  "id": "1e5e56a4-c2a0-4077-8064-8d2ad75897e1",
+  "workflow": "fault_demo",
+  "status": "waiting",
+  "tasks": [
+    {"id": 94, "step": "prepare", "kind": "step"},
+    {"id": 95, "step": "cool_down", "kind": "sleep"},
+    {"id": 96, "step": "flaky", "kind": "step"},
+    {"id": 97, "step": "await_go", "kind": "wait"}
+  ],
+  "attempts": [
+    {"id": 74, "task_id": 94, "number": 1, "fence": 1, "worker_id": "inline", "outcome": "succeeded", "started_at": "2026-12-23T08:49:48.907706+00:00", "finished_at": "2026-12-23T08:49:48.937626+00:00"},
+    {"id": 75, "task_id": 95, "number": 1, "fence": 1, "worker_id": "inline", "outcome": "succeeded", "started_at": "2026-12-23T08:49:48.977039+00:00", "finished_at": "2026-12-23T08:49:49.006231+00:00"},
+    {"id": 76, "task_id": 96, "number": 1, "fence": 1, "worker_id": "inline", "outcome": "lease_expired", "started_at": "2026-12-23T08:49:49.045125+00:00", "finished_at": "2026-12-23T08:51:34.286930+00:00"},
+    {"id": 77, "task_id": 96, "number": 2, "fence": 2, "worker_id": "tick-http", "outcome": "succeeded", "started_at": "2026-12-23T08:51:34.286930+00:00", "finished_at": "2026-12-23T08:51:34.311115+00:00"}
+  ],
+  "events": [
+    {"seq": 1, "type": "run.created", "task_id": null, "created_at": "2026-12-23T08:49:48.881418+00:00", "data": {}},
+    {"seq": 2, "type": "step.scheduled", "task_id": 94, "created_at": "2026-12-23T08:49:48.881418+00:00", "data": {"step": "prepare"}},
+    {"seq": 3, "type": "attempt.started", "task_id": 94, "created_at": "2026-12-23T08:49:48.907706+00:00", "data": {"step": "prepare", "fence": 1, "worker": "inline", "attempt": 1}},
+    {"seq": 4, "type": "step.succeeded", "task_id": 94, "created_at": "2026-12-23T08:49:48.937626+00:00", "data": {"step": "prepare", "attempt": 1}},
+    {"seq": 5, "type": "step.scheduled", "task_id": 95, "created_at": "2026-12-23T08:49:48.937626+00:00", "data": {"step": "cool_down"}},
+    {"seq": 6, "type": "attempt.started", "task_id": 95, "created_at": "2026-12-23T08:49:48.977039+00:00", "data": {"step": "cool_down", "fence": 1, "worker": "inline", "attempt": 1}},
+    {"seq": 7, "type": "timer.fired", "task_id": 95, "created_at": "2026-12-23T08:49:49.006231+00:00", "data": {"step": "cool_down"}},
+    {"seq": 8, "type": "step.scheduled", "task_id": 96, "created_at": "2026-12-23T08:49:49.006231+00:00", "data": {"step": "flaky"}},
+    {"seq": 9, "type": "attempt.started", "task_id": 96, "created_at": "2026-12-23T08:49:49.045125+00:00", "data": {"step": "flaky", "fence": 1, "worker": "inline", "attempt": 1}},
+    {"seq": 10, "type": "lease.expired", "task_id": 96, "created_at": "2026-12-23T08:51:34.286930+00:00", "data": {"fence": 1, "worker": "inline", "attempt": 1}},
+    {"seq": 11, "type": "attempt.started", "task_id": 96, "created_at": "2026-12-23T08:51:34.286930+00:00", "data": {"step": "flaky", "fence": 2, "worker": "tick-http", "attempt": 2}},
+    {"seq": 12, "type": "step.succeeded", "task_id": 96, "created_at": "2026-12-23T08:51:34.311115+00:00", "data": {"step": "flaky", "attempt": 2}},
+    {"seq": 13, "type": "step.scheduled", "task_id": 97, "created_at": "2026-12-23T08:51:34.311115+00:00", "data": {"step": "await_go"}},
+    {"seq": 14, "type": "signal.awaited", "task_id": 97, "created_at": "2026-12-23T08:51:34.311115+00:00", "data": {"signal": "go"}}
+  ]
+}

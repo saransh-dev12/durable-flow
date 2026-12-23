@@ -43,7 +43,7 @@ export function Layout() {
           </nav>
           <div className="account">
             <span className="account-name">{user?.username}</span>
-            <span className="pill">{user?.role}</span>
+            <span className="pill">{user?.role === "viewer" ? "read-only" : user?.role}</span>
             <button type="button" className="button button-small" onClick={signOut} disabled={signingOut}>
               {signingOut ? "Signing out…" : "Sign out"}
             </button>

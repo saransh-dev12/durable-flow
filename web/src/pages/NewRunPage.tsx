@@ -156,7 +156,7 @@ export function NewRunPage() {
         <div className="page-head">
           <h1>New run</h1>
         </div>
-        <section className="panel">
+        <section className="sheet">
           <EmptyState title="Only operators can start runs.">
             You are signed in as a viewer, which allows read-only access.
           </EmptyState>
@@ -171,21 +171,16 @@ export function NewRunPage() {
   return (
     <>
       <div className="page-head">
-        <div>
-          <h1>New run</h1>
-          <p className="page-sub">
-            If a submit fails because the connection dropped, submitting the same form again returns the run that was
-            already started instead of starting a second one.
-          </p>
-        </div>
+        <h1>New run</h1>
+        <p className="muted">Submitting the same form twice starts one run, not two.</p>
       </div>
       {loadError && (
         <p className="banner tone-bad" role="alert">
           Could not load the workflows: {loadError}
         </p>
       )}
-      <div className="detail-grid">
-      <form className="panel panel-body stack" onSubmit={submit}>
+      <div className="new-grid">
+      <form className="sheet sheet-body stack" onSubmit={submit}>
         <div className="field">
           <label htmlFor="workflow">Workflow</label>
           <select id="workflow" value={workflow} onChange={(e) => changeWorkflow(e.target.value)}>
@@ -260,16 +255,16 @@ export function NewRunPage() {
         </div>
       </form>
       {selected && (
-        <aside className="panel detail-side" aria-labelledby="workflow-heading">
-          <div className="panel-head">
+        <aside className="sheet" aria-labelledby="workflow-heading">
+          <div className="sheet-head">
             <h2 id="workflow-heading">Steps in this workflow</h2>
           </div>
-          <div className="panel-body">
+          <div className="sheet-body">
             <p className="muted">{selected.description}</p>
             <ul className="step-list">
               {selected.steps.map((step) => (
                 <li key={step.name}>
-                  <span>{step.name}</span>
+                  <span className="mono">{step.name}</span>
                   <span className="muted">{step.kind}</span>
                 </li>
               ))}

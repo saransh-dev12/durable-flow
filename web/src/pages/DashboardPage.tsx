@@ -4,10 +4,8 @@ import { Link } from "react-router";
 import { api } from "../api";
 import { StageBar } from "../components/StageBar";
 import { EmptyState, ErrorState, Skeleton } from "../components/States";
-import { errorMessage, formatClock, stageLabel, stageTone } from "../format";
+import { errorMessage, stageLabel, stageTone } from "../format";
 import type { Dashboard, Group } from "../types";
-
-const HEADLINE_STAGES = ["review", "approved", "rejected", "invalid"];
 
 function GroupTable({
   id,
@@ -25,8 +23,8 @@ function GroupTable({
   stages: string[];
 }) {
   return (
-    <section className="panel" aria-labelledby={id}>
-      <div className="panel-head">
+    <section className="sheet" aria-labelledby={id}>
+      <div className="sheet-head">
         <h2 id={id}>{title}</h2>
       </div>
       <div className="table-wrap" role="region" aria-label={`${title} table`} tabIndex={0}>
@@ -35,9 +33,6 @@ function GroupTable({
           <thead>
             <tr>
               <th scope="col">{column}</th>
-              <th scope="col" className="mix">
-                Mix
-              </th>
               <th scope="col" className="num">
                 Total
               </th>
@@ -54,9 +49,6 @@ function GroupTable({
                 <th scope="row">
                   <Link to={`/?${param}=${encodeURIComponent(group.key)}`}>{group.key}</Link>
                 </th>
-                <td className="mix">
-                  <StageBar stages={stages} counts={group.stages} />
-                </td>
                 <td className="num">{group.total}</td>
                 {stages.map((stage) => (
                   <td key={stage} className={group.stages[stage] ? "num" : "num muted"}>
@@ -75,7 +67,6 @@ function GroupTable({
 export function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -86,7 +77,6 @@ export function DashboardPage() {
         if (!cancelled) {
           setData(body);
           setError(null);
-          setCheckedAt(new Date());
         }
       } catch (err) {
         if (!cancelled) {
@@ -108,15 +98,8 @@ export function DashboardPage() {
   return (
     <>
       <div className="page-head">
-        <div>
-          <h1>Pipeline dashboard</h1>
-          <p className="page-sub">Where every candidate application stands. Refreshes every 10 seconds.</p>
-        </div>
-        {checkedAt && (
-          <p className={error ? "live tone-bad" : "live tone-ok"}>
-            {error ? "Not updating" : `Updated ${formatClock(checkedAt)}`}
-          </p>
-        )}
+        <h1>Pipeline</h1>
+        <p className="muted">Each application is one workflow run. Refreshes every 10&nbsp;s.</p>
       </div>
 
       {error && data && (
@@ -125,50 +108,44 @@ export function DashboardPage() {
         </p>
       )}
       {!data && !error && (
-        <section className="panel">
+        <section className="sheet">
           <Skeleton rows={8} label="Loading the dashboard…" />
         </section>
       )}
       {!data && error && (
-        <section className="panel">
+        <section className="sheet">
           <ErrorState title="Could not load the dashboard" message={error} onRetry={() => setReloadKey((key) => key + 1)} />
         </section>
       )}
       {data && data.total === 0 && (
-        <section className="panel">
+        <section className="sheet">
           <EmptyState title="No applications yet.">Counts appear here once an application pipeline run is started.</EmptyState>
         </section>
       )}
 
       {data && data.total > 0 && (
         <>
-          <ul className="stats">
-            <li className="panel">
-              <Link to="/?workflow=application_pipeline">
-                <span className="stat-label">Applications</span>
-                <span className="stat-value">{data.total}</span>
-              </Link>
-            </li>
-            {HEADLINE_STAGES.map((stage) => (
-              <li className="panel" key={stage}>
-                <Link to={`/?workflow=application_pipeline&stage=${stage}`}>
-                  <span className={`stat-label status tone-${stageTone(stage)}`}>{stageLabel(stage)}</span>
-                  <span className="stat-value">{counts[stage] ?? 0}</span>
+          <section className="sheet" aria-labelledby="by-stage">
+            <h2 id="by-stage" className="visually-hidden">
+              By stage
+            </h2>
+            <StageBar stages={used} counts={counts} />
+            <ul className="stats">
+              <li>
+                <Link to="/?workflow=application_pipeline">
+                  <span className="stat-value">{data.total}</span>
+                  <span className="stat-label">Applications</span>
                 </Link>
               </li>
-            ))}
-          </ul>
-
-          <section className="panel distribution" aria-labelledby="by-stage">
-            <h2 id="by-stage">By stage</h2>
-            <StageBar stages={used} counts={counts} />
-            <ul className="legend">
               {used.map((stage) => (
                 <li key={stage}>
-                  <span className={`swatch bg-${stageTone(stage)}`} aria-hidden="true" />
-                  <Link to={`/?workflow=application_pipeline&stage=${stage}`}>{stageLabel(stage)}</Link>
-                  <strong>{counts[stage]}</strong>
-                  <span className="muted">{Math.round(((counts[stage] ?? 0) / data.total) * 100)}%</span>
+                  <Link to={`/?workflow=application_pipeline&stage=${stage}`}>
+                    <span className="stat-value">{counts[stage]}</span>
+                    <span className="stat-label">
+                      <span className={`swatch bg-${stageTone(stage)}`} aria-hidden="true" />
+                      {stageLabel(stage)}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
