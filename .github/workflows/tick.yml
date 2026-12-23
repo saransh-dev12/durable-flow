@@ -1,0 +1,36 @@
+name: Scheduled tick
+
+# Runs a bounded worker tick on the deployed app. Needed on Vercel, where no worker process stays alive
+# between requests. Requires the repository variable APP_URL and the secret TICK_SECRET.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    name: POST /api/tick
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Call the tick endpoint
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          TICK_SECRET: ${{ secrets.TICK_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL}" ] || [ -z "${TICK_SECRET}" ]; then
+            echo "Set the APP_URL variable and the TICK_SECRET secret for this repository."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST "${APP_URL%/}/api/tick" \
+            -H "Authorization: Bearer ${TICK_SECRET}" \
+            -H "Accept: application/json"

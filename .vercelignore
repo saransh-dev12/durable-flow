@@ -1,0 +1,14 @@
+# Keep secrets and local-only files out of the upload and the function bundle.
+.env
+.env.*
+!.env.example
+.git
+.venv
+.ruff_cache
+.pytest_cache
+bench-results
+backend/tests
+web/node_modules
+web/dist
+docs
+scripts
