@@ -45,7 +45,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="narrow">
+    <main className="page narrow">
       <h1>Sign in</h1>
       <p>
         Viewers can read every run. Operators can also approve or reject applications, cancel runs
@@ -107,6 +107,6 @@ export function LoginPage() {
           </button>
         </div>
       </form>
-    </div>
+    </main>
   );
 }

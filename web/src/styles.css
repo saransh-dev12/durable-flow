@@ -133,6 +133,15 @@ a {
 
 .narrow {
   max-width: 28rem;
+  padding-top: 3rem;
+}
+
+.narrow .notice {
+  margin-bottom: 1.25rem;
+}
+
+.notice h2 {
+  margin-top: 0;
 }
 
 .page-header {
