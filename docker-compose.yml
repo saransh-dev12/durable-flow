@@ -1,4 +1,22 @@
+# Local stack: PostgreSQL, one-off migration and seed, the API, two workers and the web app.
+# Copy .env.example to .env and set DJANGO_SECRET_KEY and OPERATOR_PASSWORD first.
 name: durable-flow
+
+x-app-env: &app-env
+  DATABASE_URL: postgres://durable:${POSTGRES_PASSWORD:-durable}@db:5432/durable
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?set DJANGO_SECRET_KEY in .env}
+  OPERATOR_PASSWORD: ${OPERATOR_PASSWORD:?set OPERATOR_PASSWORD in .env}
+  DEMO_VIEWER_PASSWORD: ${DEMO_VIEWER_PASSWORD:-demo-viewer}
+  TICK_SECRET: ${TICK_SECRET:-}
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
+  CSRF_TRUSTED_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+  SECURE_COOKIES: "0"
+  TRUST_PROXY_HEADERS: "1"
+  # Short leases so that a killed worker's step is recovered within seconds in the demo.
+  DURABLE_LEASE_SECONDS: "10"
+  DURABLE_HEARTBEAT_SECONDS: "2"
+  DURABLE_POLL_SECONDS: "0.5"
+  LOG_LEVEL: INFO
 
 services:
   db:
@@ -16,6 +34,59 @@ services:
       retries: 30
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "manage.py", "bootstrap", "--demo-applications", "24"]
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "manage.py", "worker"]
+    environment: *app-env
+    deploy:
+      replicas: 2
+    stop_grace_period: 30s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./web
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:
