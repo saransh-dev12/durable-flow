@@ -127,6 +127,7 @@ The Vite development server was not exercised during verification. The productio
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host names the API answers to |
 | `CSRF_TRUSTED_ORIGINS` | empty | Comma-separated origins allowed to send unsafe requests, for example `https://app.example` |
 | `SECURE_COOKIES` | `true` unless debug | Send session and CSRF cookies only over HTTPS. Set `0` for plain HTTP. |
+| `EMBEDDED_COOKIES` | `false` | Make sign-in work inside the portfolio's cross-site iframe: `__Host-` cookies with `SameSite=None; Secure; Partitioned`. HTTPS only. |
 | `TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-*` from a proxy you control. Enables `X-Forwarded-For` for rate limits and `X-Forwarded-Proto` for HTTPS detection. |
 | `OPERATOR_PASSWORD` | none (required by `bootstrap`) | Password for the `operator` account. At least 12 characters. |
 | `DEMO_VIEWER_ENABLED` | `true` | Show and allow the public read-only demo account |
@@ -200,7 +201,7 @@ Steps to deploy:
      `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`
    - `DJANGO_ALLOWED_HOSTS`: your host name without a scheme, for example `app.example.vercel.app`
    - `CSRF_TRUSTED_ORIGINS`: `https://` followed by the same host name
-   - `SECURE_COOKIES=1`, `TRUST_PROXY_HEADERS=1`, `INLINE_TICK_AFTER_WRITE=1`
+   - `SECURE_COOKIES=1`, `TRUST_PROXY_HEADERS=1`, `INLINE_TICK_AFTER_WRITE=1`, `EMBEDDED_COOKIES=1`
    - `DB_CONN_MAX_AGE=0`, `DB_DISABLE_PREPARED_STATEMENTS=1`
    - `DEMO_VIEWER_PASSWORD` (optional; the default is public anyway)
 4. **Deploy** from the Vercel dashboard, or with `vercel --prod`.

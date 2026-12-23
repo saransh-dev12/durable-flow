@@ -61,6 +61,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Above the session and CSRF middleware, so that it sees the cookies they set.
+    "api.middleware.PartitionedCookieMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -99,6 +101,20 @@ CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 8 * 60 * 60
+
+# The portfolio site shows the console in an iframe. vercel.app is on the Public Suffix List, so the
+# frame is cross-site, and only SameSite=None; Secure; Partitioned cookies work inside it. The CSRF
+# token and Origin checks stay as they are. The cookies get their own __Host- names, so a plain
+# "csrftoken" left over from an earlier visit cannot shadow the partitioned one.
+# Who may frame the page is set by frame-ancestors in vercel.json and web/nginx.conf.
+EMBEDDED_COOKIES = env_bool("EMBEDDED_COOKIES", default=False)
+if EMBEDDED_COOKIES:
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = "None"
+    SESSION_COOKIE_NAME = "__Host-sessionid"
+    CSRF_COOKIE_NAME = "__Host-csrftoken"
+
+# Applies to the API's own responses, which nothing needs to frame.
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"

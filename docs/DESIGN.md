@@ -150,6 +150,13 @@ same database needs no extra service, and the upsert is atomic.
 **Cost.** Each limited request writes one row. Fixed windows allow a burst at a window boundary. The limits
 are per IP for anonymous requests and login, and per user for authenticated reads and writes.
 
+**Embedding.** The portfolio site shows the console in an iframe, and `frame-ancestors` names that one
+origin. vercel.app is on the Public Suffix List, so the frame is cross-site: with `EMBEDDED_COOKIES=1` the
+session and CSRF cookies are `SameSite=None; Secure; Partitioned`. This gives up the protection that
+`SameSite=Lax` added, so CSRF safety rests on the token and the Origin check, both unchanged. The one
+allowed parent could still overlay the frame to steer clicks. A browser that refuses partitioned cookies
+in frames can use the console only in its own tab.
+
 ## 12. One worker core, two drivers
 
 **Decision.** `drain()` is the only loop that claims and executes tasks. `manage.py worker` calls it with a

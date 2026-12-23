@@ -73,6 +73,10 @@ class Session:
     def cookie(self, name: str) -> str | None:
         return next((cookie.value for cookie in self.jar if cookie.name == name), None)
 
+    def csrf_token(self) -> str | None:
+        # The name depends on whether the deployment may be embedded (EMBEDDED_COOKIES).
+        return self.cookie("__Host-csrftoken") or self.cookie("csrftoken")
+
     def call(
         self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None
     ) -> tuple[int, Any]:
@@ -84,9 +88,9 @@ class Session:
             data = json.dumps(body).encode()
             request_headers["Content-Type"] = "application/json"
         if method != "GET":
-            if self.cookie("csrftoken") is None:
+            if self.csrf_token() is None:
                 self.call("GET", "/api/auth/csrf")
-            token = self.cookie("csrftoken")
+            token = self.csrf_token()
             if token is not None:
                 request_headers["X-CSRFToken"] = token
         request = urllib.request.Request(

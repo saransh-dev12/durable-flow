@@ -1,5 +1,5 @@
 // Thin client for the JSON API. Every request uses the session cookie, and every write sends
-// the CSRF token that Django issues in the csrftoken cookie.
+// the CSRF token that Django issues in a cookie.
 
 export class ApiError extends Error {
   readonly status: number;
@@ -18,11 +18,21 @@ function readCookie(name: string): string | undefined {
   return match?.[1] ? decodeURIComponent(match[1]) : undefined;
 }
 
-async function ensureCsrfCookie(): Promise<void> {
-  if (readCookie("csrftoken")) {
-    return;
+// The server names the CSRF cookie: it differs where the console may be shown in another site's frame.
+let csrfCookieName: string | undefined;
+
+async function csrfToken(): Promise<string | undefined> {
+  const known = csrfCookieName ? readCookie(csrfCookieName) : undefined;
+  if (known) {
+    return known;
   }
-  await fetch("/api/auth/csrf", { credentials: "same-origin" });
+  const response = await fetch("/api/auth/csrf", { credentials: "same-origin" });
+  if (!response.ok) {
+    return undefined;
+  }
+  const { cookie } = (await response.json()) as { cookie: string };
+  csrfCookieName = cookie;
+  return readCookie(cookie);
 }
 
 export async function request<T>(
@@ -35,8 +45,7 @@ export async function request<T>(
     headers["Content-Type"] = "application/json";
   }
   if (UNSAFE_METHODS.has(method)) {
-    await ensureCsrfCookie();
-    const token = readCookie("csrftoken");
+    const token = await csrfToken();
     if (token) {
       headers["X-CSRFToken"] = token;
     }

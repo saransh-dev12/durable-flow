@@ -31,7 +31,8 @@ def _anon_limited(request: HttpRequest) -> bool:
 def csrf_view(request: HttpRequest) -> JsonResponse:
     if _anon_limited(request):
         return JsonResponse({"detail": "too many requests"}, status=429)
-    return JsonResponse({"ok": True})
+    # The cookie's name depends on the deployment, so the web app asks rather than assumes.
+    return JsonResponse({"ok": True, "cookie": settings.CSRF_COOKIE_NAME})
 
 
 @require_GET
