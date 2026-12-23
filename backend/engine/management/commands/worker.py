@@ -41,17 +41,26 @@ class Command(BaseCommand):
         def request_stop(signum: int, frame: Any) -> None:
             stop.set()
 
-        signal.signal(signal.SIGTERM, request_stop)
-        signal.signal(signal.SIGINT, request_stop)
-        stats = drain(
-            worker_id=worker_id,
-            lease_seconds=options["lease_seconds"] or cfg["LEASE_SECONDS"],
-            heartbeat_seconds=options["heartbeat_seconds"] or cfg["HEARTBEAT_SECONDS"],
-            poll_seconds=options["poll_seconds"] or cfg["POLL_SECONDS"],
-            idle_timeout=options["until_idle"],
-            max_tasks=options["max_tasks"],
-            stop=stop,
-        )
+        watched = (signal.SIGTERM, signal.SIGINT)
+        previous = {sig: signal.getsignal(sig) for sig in watched}
+        for sig in watched:
+            signal.signal(sig, request_stop)
+        try:
+            stats = drain(
+                worker_id=worker_id,
+                lease_seconds=options["lease_seconds"] or cfg["LEASE_SECONDS"],
+                heartbeat_seconds=options["heartbeat_seconds"] or cfg["HEARTBEAT_SECONDS"],
+                poll_seconds=options["poll_seconds"] or cfg["POLL_SECONDS"],
+                idle_timeout=options["until_idle"],
+                max_tasks=options["max_tasks"],
+                stop=stop,
+            )
+        finally:
+            # Callers may be other code in the same process (tests, embedding), so put back
+            # whatever handlers were there before.
+            for sig, handler in previous.items():
+                if handler is not None:
+                    signal.signal(sig, handler)
         summary = {"worker_id": worker_id, **stats.as_dict()}
         if options["stats_json"]:
             options["stats_json"].write_text(json.dumps(summary))

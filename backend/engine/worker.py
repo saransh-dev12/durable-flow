@@ -19,7 +19,7 @@ import logging
 import random
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +34,10 @@ from .registry import get_workflow
 from .runtime import Claim, claim_next, commit_failure, commit_success, heartbeat
 
 logger = logging.getLogger("engine.worker")
+
+# Claim latencies kept per drain. A long-running worker must not grow without bound, so only the
+# most recent samples are kept. Benchmarks run far fewer claims than this per process.
+LATENCY_SAMPLES = 100_000
 
 
 class LeaseKeeper(threading.Thread):
@@ -160,7 +164,7 @@ class DrainStats:
     claimed: int = 0
     errors: int = 0
     outcomes: Counter = field(default_factory=Counter)
-    claim_latency_ms: list[float] = field(default_factory=list)
+    claim_latency_ms: deque[float] = field(default_factory=lambda: deque(maxlen=LATENCY_SAMPLES))
 
     def as_dict(self) -> dict[str, Any]:
         return {
