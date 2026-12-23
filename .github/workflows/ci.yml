@@ -73,12 +73,13 @@ jobs:
     name: Compose file and images
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      # Compose refuses to interpolate without these, for building as well as validating.
+      DJANGO_SECRET_KEY: ci-placeholder-not-a-secret
+      OPERATOR_PASSWORD: ci-placeholder-not-a-secret
     steps:
       - uses: actions/checkout@v4
       - name: Validate the compose file
-        env:
-          DJANGO_SECRET_KEY: ci-placeholder-not-a-secret
-          OPERATOR_PASSWORD: ci-placeholder-not-a-secret
         run: docker compose config --quiet
       - name: Build the images
         run: docker compose build
