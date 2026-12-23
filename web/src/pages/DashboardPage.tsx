@@ -49,9 +49,11 @@ function GroupTable({
                 <th scope="row">
                   <Link to={`/?${param}=${encodeURIComponent(group.key)}`}>{group.key}</Link>
                 </th>
-                <td className="num">{group.total}</td>
+                <td className="num" data-label="Total">
+                  {group.total}
+                </td>
                 {stages.map((stage) => (
-                  <td key={stage} className={group.stages[stage] ? "num" : "num muted"}>
+                  <td key={stage} className={group.stages[stage] ? "num" : "num muted"} data-label={stageLabel(stage)}>
                     {group.stages[stage] ?? 0}
                   </td>
                 ))}
