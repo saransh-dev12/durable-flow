@@ -27,8 +27,13 @@ def client_ip(request: Any) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")[:64]
 
 
+def current_window() -> int:
+    """Start of the current one-minute window, in epoch seconds. Tests replace it to freeze time."""
+    return int(time.time()) // WINDOW_SECONDS * WINDOW_SECONDS
+
+
 def allow(key: str, limit_per_minute: int) -> bool:
-    window = int(time.time()) // WINDOW_SECONDS * WINDOW_SECONDS
+    window = current_window()
     table = RateLimitBucket._meta.db_table
     with connection.cursor() as cursor:
         cursor.execute(

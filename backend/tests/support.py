@@ -15,6 +15,14 @@ LEASE_SECONDS = 60.0
 PAST = timedelta(hours=1)
 
 
+def database_url_for_children() -> str:
+    """The URL of the test database, for child processes that must reach the same data."""
+    from django.db import connection
+
+    db = connection.settings_dict
+    return f"postgres://{db['USER']}:{db['PASSWORD']}@{db['HOST']}:{db['PORT']}/{db['NAME']}"
+
+
 def login(client, username: str, password: str):
     """Sign in through the public endpoint. Returns the response so callers can assert on it."""
     client.get("/api/auth/csrf")

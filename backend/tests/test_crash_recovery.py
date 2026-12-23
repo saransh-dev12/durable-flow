@@ -13,13 +13,12 @@ import time
 from pathlib import Path
 
 import pytest
-from django.db import connection
 from engine import events as ev
 from engine.models import Attempt, Event, Run, RunStatus
 from engine.runtime import create_run, deliver_signal
 from engine.worker import drain
 
-from tests.support import drive, fault_plan, reload
+from tests.support import database_url_for_children, drive, fault_plan, reload
 
 BACKEND = Path(__file__).resolve().parents[1]
 LEASE_SECONDS = 2.0  # test settings
@@ -27,11 +26,9 @@ WAIT_FOR_LEASE = LEASE_SECONDS + 0.7
 
 
 def child_env() -> dict[str, str]:
-    db = connection.settings_dict
-    url = f"postgres://{db['USER']}:{db['PASSWORD']}@{db['HOST']}:{db['PORT']}/{db['NAME']}"
     env = dict(os.environ)
     env.update(
-        DATABASE_URL=url,
+        DATABASE_URL=database_url_for_children(),
         DJANGO_SETTINGS_MODULE="config.settings.test",
         PYTHONUNBUFFERED="1",
     )

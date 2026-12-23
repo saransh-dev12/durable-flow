@@ -13,6 +13,14 @@ import tests.probe_workflows  # noqa: F401 - registers the probe workflows
 from tests.support import login
 
 
+@pytest.fixture(autouse=True)
+def frozen_rate_window(monkeypatch):
+    """Pin each test's requests to one rate-limit window (no minute boundary splits)."""
+    from api import throttling
+
+    monkeypatch.setattr(throttling, "current_window", lambda: 1_800_000_000)
+
+
 @pytest.fixture
 def seeded(db):
     """The viewer and operator accounts, created exactly as deployments create them."""
