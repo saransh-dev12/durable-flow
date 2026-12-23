@@ -15,6 +15,14 @@ LEASE_SECONDS = 60.0
 PAST = timedelta(hours=1)
 
 
+def login(client, username: str, password: str):
+    """Sign in through the public endpoint. Returns the response so callers can assert on it."""
+    client.get("/api/auth/csrf")
+    return client.post(
+        "/api/auth/login", {"username": username, "password": password}, format="json"
+    )
+
+
 def new_keeper() -> LeaseKeeper:
     """A keeper that is never started. Tests drive heartbeats explicitly, without threads."""
     return LeaseKeeper(lease_seconds=LEASE_SECONDS, interval_seconds=3600.0)
@@ -90,3 +98,27 @@ def application(**overrides: Any) -> dict[str, Any]:
     }
     base.update(overrides)
     return base
+
+
+def fault_plan(**overrides: Any) -> dict[str, Any]:
+    """Fault-injection input with zero real delays. Tests override what they exercise."""
+    base: dict[str, Any] = {
+        "mode": "ok",
+        "failing_attempts": 2,
+        "hang_attempts": 1,
+        "hold_seconds": 0.0,
+        "sleep_seconds": 0.0,
+    }
+    base.update(overrides)
+    return base
+
+
+def run_fault_to_completion(run_id: uuid.UUID) -> Run:
+    """Drive a fault_demo run through its retries and timer, then send the "go" signal."""
+    from engine.runtime import deliver_signal
+
+    run = drive(run_id)
+    if run.status == "waiting":
+        deliver_signal(run_id, "go", {"note": "test"}, actor="tester")
+        run = drive(run_id)
+    return run
