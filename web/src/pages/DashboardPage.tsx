@@ -1,40 +1,67 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 
 import { api } from "../api";
-import { errorMessage, stageLabel } from "../format";
+import { StageBar } from "../components/StageBar";
+import { EmptyState, ErrorState, Skeleton } from "../components/States";
+import { errorMessage, formatClock, stageLabel, stageTone } from "../format";
 import type { Dashboard, Group } from "../types";
 
-function GroupTable({ id, title, groups, stages }: { id: string; title: string; groups: Group[]; stages: string[] }) {
-  const used = stages.filter((stage) => groups.some((group) => (group.stages[stage] ?? 0) > 0));
+const HEADLINE_STAGES = ["review", "approved", "rejected", "invalid"];
+
+function GroupTable({
+  id,
+  title,
+  column,
+  param,
+  groups,
+  stages,
+}: {
+  id: string;
+  title: string;
+  column: string;
+  param: "university" | "role";
+  groups: Group[];
+  stages: string[];
+}) {
   return (
-    <section aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      <div className="table-wrap" role="region" aria-labelledby={id} tabIndex={0}>
-        <table>
+    <section className="panel" aria-labelledby={id}>
+      <div className="panel-head">
+        <h2 id={id}>{title}</h2>
+      </div>
+      <div className="table-wrap" role="region" aria-label={`${title} table`} tabIndex={0}>
+        <table className="group-table">
           <caption className="visually-hidden">{title}: applications by stage</caption>
           <thead>
             <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Total</th>
-              {used.map((stage) => (
-                <th scope="col" key={stage}>
+              <th scope="col">{column}</th>
+              <th scope="col" className="mix">
+                Mix
+              </th>
+              <th scope="col" className="num">
+                Total
+              </th>
+              {stages.map((stage) => (
+                <th scope="col" className="num" key={stage}>
                   {stageLabel(stage)}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {groups.length === 0 && (
-              <tr>
-                <td colSpan={used.length + 2}>No applications yet.</td>
-              </tr>
-            )}
             {groups.map((group) => (
               <tr key={group.key}>
-                <th scope="row">{group.key}</th>
-                <td>{group.total}</td>
-                {used.map((stage) => (
-                  <td key={stage}>{group.stages[stage] ?? 0}</td>
+                <th scope="row">
+                  <Link to={`/?${param}=${encodeURIComponent(group.key)}`}>{group.key}</Link>
+                </th>
+                <td className="mix">
+                  <StageBar stages={stages} counts={group.stages} />
+                </td>
+                <td className="num">{group.total}</td>
+                {stages.map((stage) => (
+                  <td key={stage} className={group.stages[stage] ? "num" : "num muted"}>
+                    {group.stages[stage] ?? 0}
+                  </td>
                 ))}
               </tr>
             ))}
@@ -48,6 +75,8 @@ function GroupTable({ id, title, groups, stages }: { id: string; title: string; 
 export function DashboardPage() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +86,7 @@ export function DashboardPage() {
         if (!cancelled) {
           setData(body);
           setError(null);
+          setCheckedAt(new Date());
         }
       } catch (err) {
         if (!cancelled) {
@@ -70,36 +100,82 @@ export function DashboardPage() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [reloadKey]);
+
+  const counts = Object.fromEntries((data?.by_stage ?? []).map((row) => [row.stage, row.total]));
+  const used = (data?.stages ?? []).filter((stage) => (counts[stage] ?? 0) > 0);
 
   return (
     <>
-      <h1>Pipeline dashboard</h1>
-      <p className="muted">Counts for the candidate application pipeline. Refreshes every 10 seconds.</p>
-      {error && (
-        <p className="form-error" role="alert">
+      <div className="page-head">
+        <div>
+          <h1>Pipeline dashboard</h1>
+          <p className="page-sub">Where every candidate application stands. Refreshes every 10 seconds.</p>
+        </div>
+        {checkedAt && (
+          <p className={error ? "live tone-bad" : "live tone-ok"}>
+            {error ? "Not updating" : `Updated ${formatClock(checkedAt)}`}
+          </p>
+        )}
+      </div>
+
+      {error && data && (
+        <p className="banner tone-bad" role="alert">
           {error}
         </p>
       )}
-      {!data && !error && <p role="status">Loading…</p>}
-      {data && (
+      {!data && !error && (
+        <section className="panel">
+          <Skeleton rows={8} label="Loading the dashboard…" />
+        </section>
+      )}
+      {!data && error && (
+        <section className="panel">
+          <ErrorState title="Could not load the dashboard" message={error} onRetry={() => setReloadKey((key) => key + 1)} />
+        </section>
+      )}
+      {data && data.total === 0 && (
+        <section className="panel">
+          <EmptyState title="No applications yet.">Counts appear here once an application pipeline run is started.</EmptyState>
+        </section>
+      )}
+
+      {data && data.total > 0 && (
         <>
-          <p className="summary-total">
-            <span className="big-number">{data.total}</span> applications in total
-          </p>
-          <GroupTable id="by-university" title="By university" groups={data.by_university} stages={data.stages} />
-          <GroupTable id="by-role" title="By role" groups={data.by_role} stages={data.stages} />
-          <section aria-labelledby="by-stage">
+          <ul className="stats">
+            <li className="panel">
+              <Link to="/?workflow=application_pipeline">
+                <span className="stat-label">Applications</span>
+                <span className="stat-value">{data.total}</span>
+              </Link>
+            </li>
+            {HEADLINE_STAGES.map((stage) => (
+              <li className="panel" key={stage}>
+                <Link to={`/?workflow=application_pipeline&stage=${stage}`}>
+                  <span className={`stat-label status tone-${stageTone(stage)}`}>{stageLabel(stage)}</span>
+                  <span className="stat-value">{counts[stage] ?? 0}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <section className="panel distribution" aria-labelledby="by-stage">
             <h2 id="by-stage">By stage</h2>
-            <ul className="plain-list">
-              {data.by_stage.map((row) => (
-                <li key={row.stage}>
-                  {stageLabel(row.stage)}: <strong>{row.total}</strong>
+            <StageBar stages={used} counts={counts} />
+            <ul className="legend">
+              {used.map((stage) => (
+                <li key={stage}>
+                  <span className={`swatch bg-${stageTone(stage)}`} aria-hidden="true" />
+                  <Link to={`/?workflow=application_pipeline&stage=${stage}`}>{stageLabel(stage)}</Link>
+                  <strong>{counts[stage]}</strong>
+                  <span className="muted">{Math.round(((counts[stage] ?? 0) / data.total) * 100)}%</span>
                 </li>
               ))}
-              {data.by_stage.length === 0 && <li>No applications yet.</li>}
             </ul>
           </section>
+
+          <GroupTable id="by-university" title="By university" column="University" param="university" groups={data.by_university} stages={used} />
+          <GroupTable id="by-role" title="By role" column="Role" param="role" groups={data.by_role} stages={used} />
         </>
       )}
     </>

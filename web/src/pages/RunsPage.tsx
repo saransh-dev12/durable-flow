@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { api } from "../api";
+import { EmptyState, ErrorState, Skeleton } from "../components/States";
 import { StatusBadge } from "../components/StatusBadge";
-import { errorMessage, formatTime } from "../format";
-import type { RunPage, WorkflowInfo } from "../types";
+import { STATUS_LABELS, errorMessage, formatClock, formatShort, formatTime, stageLabel } from "../format";
+import type { RunPage, RunSummary, WorkflowInfo } from "../types";
 
 const PAGE_SIZE = 25;
 const STATUSES = ["queued", "running", "sleeping", "waiting", "succeeded", "dead_lettered", "cancelled"];
@@ -43,14 +44,31 @@ function queryFrom(params: URLSearchParams): string {
   return out.toString();
 }
 
+/** A table cell for a label that only some workflows set. Empty ones are dropped from the phone layout. */
+function Label({ className, value }: { className: string; value: string | undefined }) {
+  return (
+    <td role="cell" className={value ? className : "is-empty"}>
+      {value ?? "—"}
+    </td>
+  );
+}
+
 export function RunsPage() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const query = queryFrom(params);
+  const applied = JSON.stringify(filtersFrom(params));
   const [draft, setDraft] = useState<Filters>(() => filtersFrom(params));
-  const [data, setData] = useState<RunPage | null>(null);
+  const [loaded, setLoaded] = useState<{ query: string; page: RunPage } | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // The controls follow the address, so Back, a dashboard link and "Clear" all show what is applied.
+  useEffect(() => {
+    setDraft(JSON.parse(applied) as Filters);
+  }, [applied]);
 
   useEffect(() => {
     api
@@ -65,7 +83,7 @@ export function RunsPage() {
       try {
         const page = await api.get<RunPage>(`/api/runs?${query}`);
         if (!cancelled) {
-          setData(page);
+          setLoaded({ query, page });
           setError(null);
           setCheckedAt(new Date());
         }
@@ -81,7 +99,7 @@ export function RunsPage() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [query]);
+  }, [query, reloadKey]);
 
   function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +112,9 @@ export function RunsPage() {
     setParams(next);
   }
 
+  const data = loaded?.page ?? null;
+  const stale = loaded !== null && loaded.query !== query;
+  const filtered = Object.values(filtersFrom(params)).some(Boolean);
   const offset = Number(params.get("offset") ?? 0) || 0;
   const count = data?.count ?? 0;
   const first = count === 0 ? 0 : offset + 1;
@@ -105,124 +126,168 @@ export function RunsPage() {
     setParams(next);
   }
 
+  // The whole row opens the run. The link in the first cell stays the keyboard and new-tab route.
+  function openRun(event: MouseEvent<HTMLTableRowElement>, run: RunSummary) {
+    const onLink = (event.target as HTMLElement).closest("a");
+    if (onLink || event.metaKey || event.ctrlKey || event.shiftKey || window.getSelection()?.toString()) {
+      return;
+    }
+    navigate(`/runs/${run.id}`);
+  }
+
+  function select(key: keyof Filters, label: string, any: string, options: { value: string; label: string }[]) {
+    return (
+      <div className={`field filter-${key}`}>
+        <label htmlFor={`f-${key}`} className="visually-hidden">
+          {label}
+        </label>
+        <select id={`f-${key}`} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}>
+          <option value="">{any}</option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  }
+
+  function input(key: keyof Filters, label: string, placeholder: string) {
+    return (
+      <div className={`field filter-${key}`}>
+        <label htmlFor={`f-${key}`} className="visually-hidden">
+          {label}
+        </label>
+        <input
+          id={`f-${key}`}
+          value={draft[key]}
+          placeholder={placeholder}
+          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+        />
+      </div>
+    );
+  }
+
   return (
     <>
-      <h1>Runs</h1>
+      <div className="page-head">
+        <div>
+          <h1>Runs</h1>
+          <p className="page-sub">Every workflow execution, newest first. Open one to see each attempt, retry and recovery.</p>
+        </div>
+        {checkedAt && (
+          <p className={error ? "live tone-bad" : "live tone-ok"}>
+            {error ? "Not updating" : `Updated ${formatClock(checkedAt)}`}
+          </p>
+        )}
+      </div>
+
       <form className="filters" onSubmit={apply} aria-label="Filter runs">
-        <div className="field">
-          <label htmlFor="f-status">Status</label>
-          <select id="f-status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
-            <option value="">Any status</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="f-workflow">Workflow</label>
-          <select id="f-workflow" value={draft.workflow} onChange={(e) => setDraft({ ...draft, workflow: e.target.value })}>
-            <option value="">Any workflow</option>
-            {workflows.map((workflow) => (
-              <option key={workflow.name} value={workflow.name}>
-                {workflow.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="f-stage">Stage</label>
-          <input id="f-stage" value={draft.stage} placeholder="for example review" onChange={(e) => setDraft({ ...draft, stage: e.target.value })} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-university">University</label>
-          <input id="f-university" value={draft.university} onChange={(e) => setDraft({ ...draft, university: e.target.value })} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-role">Role</label>
-          <select id="f-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value })}>
-            <option value="">Any role</option>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="f-q">Candidate or run ID</label>
-          <input id="f-q" value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} />
-        </div>
+        {input("q", "Candidate or run ID", "Candidate or run ID")}
+        {select("status", "Status", "Any status", STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] ?? value })))}
+        {select("workflow", "Workflow", "Any workflow", workflows.map((item) => ({ value: item.name, label: item.name })))}
+        {input("stage", "Stage", "Stage, e.g. review")}
+        {input("university", "University", "University")}
+        {select("role", "Role", "Any role", ROLES.map((value) => ({ value, label: value })))}
         <div className="filter-actions">
-          <button type="submit" className="button button-primary">
+          <button type="submit" className="button">
             Apply filters
           </button>
+          {filtered && (
+            <button type="button" className="button button-quiet" onClick={() => setParams(new URLSearchParams())}>
+              Clear
+            </button>
+          )}
         </div>
       </form>
 
-      {error && (
-        <p className="form-error" role="alert">
+      {error && data && (
+        <p className="banner tone-bad" role="alert">
           {error}
         </p>
       )}
 
-      <p className="muted" role="status">
-        {data
-          ? `Showing ${first}–${last} of ${count} runs.`
-          : "Loading runs…"}
-        {checkedAt && ` Updated ${formatTime(checkedAt.toISOString())}.`}
-      </p>
-
-      <div className="table-wrap" role="region" aria-label="Runs table" tabIndex={0}>
-        <table>
-          <caption className="visually-hidden">Runs, newest first</caption>
-          <thead>
-            <tr>
-              <th scope="col">Run</th>
-              <th scope="col">Workflow</th>
-              <th scope="col">Status</th>
-              <th scope="col">Current step</th>
-              <th scope="col">Candidate</th>
-              <th scope="col">University</th>
-              <th scope="col">Role</th>
-              <th scope="col">Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.results.map((run) => (
-              <tr key={run.id}>
-                <th scope="row">
-                  <Link to={`/runs/${run.id}`}>{run.id.slice(0, 8)}</Link>
-                </th>
-                <td>{run.workflow}</td>
-                <td>
-                  <StatusBadge status={run.status} />
-                </td>
-                <td>{run.current_step || "—"}</td>
-                <td>{run.labels.candidate_ref ?? "—"}</td>
-                <td>{run.labels.university ?? "—"}</td>
-                <td>{run.labels.role ?? "—"}</td>
-                <td>{formatTime(run.created_at)}</td>
-              </tr>
-            ))}
-            {data && data.results.length === 0 && (
-              <tr>
-                <td colSpan={8}>No runs match these filters.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <nav className="pager" aria-label="Pages">
-        <button type="button" className="button" disabled={offset === 0} onClick={() => goToOffset(offset - PAGE_SIZE)}>
-          Previous page
-        </button>
-        <button type="button" className="button" disabled={offset + PAGE_SIZE >= count} onClick={() => goToOffset(offset + PAGE_SIZE)}>
-          Next page
-        </button>
-      </nav>
+      <section className="panel" aria-label="Results">
+        {!data && !error && <Skeleton rows={10} label="Loading runs…" />}
+        {!data && error && (
+          <ErrorState title="Could not load runs" message={error} onRetry={() => setReloadKey((key) => key + 1)} />
+        )}
+        {data && data.results.length === 0 && (
+          <EmptyState
+            title={filtered ? "No runs match these filters." : "No runs yet."}
+            action={
+              filtered ? (
+                <button type="button" className="button" onClick={() => setParams(new URLSearchParams())}>
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+          >
+            {filtered ? "Try a wider status or stage, or clear the filters." : "Runs appear here as soon as one is started."}
+          </EmptyState>
+        )}
+        {data && data.results.length > 0 && (
+          <div className={stale ? "table-wrap is-stale" : "table-wrap"} role="region" aria-label="Runs table" tabIndex={0}>
+            <table className="runs-table" role="table">
+              <caption className="visually-hidden">Runs, newest first</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  {["Run", "Workflow", "Status", "Step", "Candidate", "University", "Role", "Created"].map((heading) => (
+                    <th role="columnheader" scope="col" key={heading}>
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {data.results.map((run) => (
+                  <tr role="row" key={run.id} className="is-link" onClick={(event) => openRun(event, run)}>
+                    <th role="rowheader" scope="row" className="c-run">
+                      <Link to={`/runs/${run.id}`} className="mono">
+                        {run.id.slice(0, 8)}
+                      </Link>
+                    </th>
+                    <td role="cell" className="c-workflow">
+                      {run.workflow}
+                    </td>
+                    <td role="cell" className="c-status">
+                      <StatusBadge status={run.status} />
+                    </td>
+                    <td role="cell" className="c-step">
+                      {run.current_step ? stageLabel(run.current_step) : "—"}
+                      {run.outcome && run.outcome !== "completed" && <span className="muted"> · {run.outcome}</span>}
+                    </td>
+                    <Label className="c-candidate mono" value={run.labels.candidate_ref} />
+                    <Label className="c-university" value={run.labels.university} />
+                    <Label className="c-role" value={run.labels.role} />
+                    <td role="cell" className="c-created">
+                      <time dateTime={run.created_at ?? undefined} title={formatTime(run.created_at)}>
+                        {formatShort(run.created_at)}
+                      </time>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && data.count > 0 && (
+          <div className="panel-foot">
+            <p role="status">
+              Showing {first}–{last} of {count} runs.
+            </p>
+            <nav className="pager" aria-label="Pages">
+              <button type="button" className="button button-small" disabled={offset === 0} onClick={() => goToOffset(offset - PAGE_SIZE)}>
+                Previous page
+              </button>
+              <button type="button" className="button button-small" disabled={offset + PAGE_SIZE >= count} onClick={() => goToOffset(offset + PAGE_SIZE)}>
+                Next page
+              </button>
+            </nav>
+          </div>
+        )}
+      </section>
     </>
   );
 }

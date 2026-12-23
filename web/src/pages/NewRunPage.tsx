@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes }
 import { useNavigate } from "react-router";
 
 import { api, ApiError } from "../api";
+import { EmptyState } from "../components/States";
 import { errorMessage, newIdempotencyKey } from "../format";
 import { useSession } from "../session";
 import type { WorkflowInfo } from "../types";
@@ -152,27 +153,39 @@ export function NewRunPage() {
   if (user?.role !== "operator") {
     return (
       <>
-        <h1>New run</h1>
-        <p>Only operators can start runs. You are signed in as a viewer, which allows read-only access.</p>
+        <div className="page-head">
+          <h1>New run</h1>
+        </div>
+        <section className="panel">
+          <EmptyState title="Only operators can start runs.">
+            You are signed in as a viewer, which allows read-only access.
+          </EmptyState>
+        </section>
       </>
     );
   }
 
   const isPipeline = workflow === "application_pipeline";
+  const selected = workflows.find((item) => item.name === workflow);
 
   return (
     <>
-      <h1>New run</h1>
-      <p className="muted">
-        If a submit fails because the connection dropped, submitting the same form again returns the run that was
-        already started instead of starting a second one.
-      </p>
+      <div className="page-head">
+        <div>
+          <h1>New run</h1>
+          <p className="page-sub">
+            If a submit fails because the connection dropped, submitting the same form again returns the run that was
+            already started instead of starting a second one.
+          </p>
+        </div>
+      </div>
       {loadError && (
-        <p className="form-error" role="alert">
+        <p className="banner tone-bad" role="alert">
           Could not load the workflows: {loadError}
         </p>
       )}
-      <form className="stack wide-form" onSubmit={submit}>
+      <div className="detail-grid">
+      <form className="panel panel-body stack" onSubmit={submit}>
         <div className="field">
           <label htmlFor="workflow">Workflow</label>
           <select id="workflow" value={workflow} onChange={(e) => changeWorkflow(e.target.value)}>
@@ -186,7 +199,7 @@ export function NewRunPage() {
         </div>
 
         {isPipeline ? (
-          <fieldset className="grid-fields">
+          <fieldset className="form-grid">
             <legend>Candidate application</legend>
             {field("candidateRef", "Candidate reference", { required: true })}
             <div className="field">
@@ -236,7 +249,7 @@ export function NewRunPage() {
         )}
 
         {error && (
-          <p className="form-error" role="alert">
+          <p className="banner tone-bad" role="alert">
             {error}
           </p>
         )}
@@ -246,6 +259,25 @@ export function NewRunPage() {
           </button>
         </div>
       </form>
+      {selected && (
+        <aside className="panel detail-side" aria-labelledby="workflow-heading">
+          <div className="panel-head">
+            <h2 id="workflow-heading">Steps in this workflow</h2>
+          </div>
+          <div className="panel-body">
+            <p className="muted">{selected.description}</p>
+            <ul className="step-list">
+              {selected.steps.map((step) => (
+                <li key={step.name}>
+                  <span>{step.name}</span>
+                  <span className="muted">{step.kind}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      )}
+      </div>
     </>
   );
 }

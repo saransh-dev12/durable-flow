@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { api } from "../api";
 import { useSession } from "../session";
+import { Brand } from "./Brand";
 
 export function Layout() {
   const { user, setUser } = useSession();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [signingOut, setSigningOut] = useState(false);
+  // A run's own page belongs to the Runs tab.
+  const onRuns = pathname === "/" || pathname.startsWith("/runs/");
 
   async function signOut() {
     setSigningOut(true);
@@ -25,33 +29,22 @@ export function Layout() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="site-header">
-        <div className="site-header-inner">
+      <header className="topbar">
+        <div className="topbar-inner">
           <Link to="/" className="brand">
-            Durable Flow
+            <Brand />
           </Link>
-          <nav aria-label="Main">
-            <ul className="nav-list">
-              <li>
-                <NavLink to="/" end>
-                  Runs
-                </NavLink>
-              </li>
-              <li>
-                <NavLink to="/dashboard">Pipeline dashboard</NavLink>
-              </li>
-              {user?.role === "operator" && (
-                <li>
-                  <NavLink to="/new">New run</NavLink>
-                </li>
-              )}
-            </ul>
+          <nav className="tabs" aria-label="Main">
+            <Link to="/" className={onRuns ? "active" : undefined} aria-current={onRuns ? "page" : undefined}>
+              Runs
+            </Link>
+            <NavLink to="/dashboard">Pipeline</NavLink>
+            {user?.role === "operator" && <NavLink to="/new">New run</NavLink>}
           </nav>
           <div className="account">
-            <span>
-              Signed in as <strong>{user?.username}</strong> ({user?.role})
-            </span>
-            <button type="button" className="button" onClick={signOut} disabled={signingOut}>
+            <span className="account-name">{user?.username}</span>
+            <span className="pill">{user?.role}</span>
+            <button type="button" className="button button-small" onClick={signOut} disabled={signingOut}>
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
           </div>
