@@ -56,7 +56,7 @@ def test_stale_commit_racing_a_live_commit_is_refused_without_error(monkeypatch)
 
     thread = threading.Thread(target=commit_stale)
     thread.start()
-    reached.wait(timeout=2)
+    assert reached.wait(timeout=2), "the stale commit never reached the pause point"
     results["live"] = commit_success(
         live, output=ProbeOut(attempt=2), encoded=encode(ProbeOut, ProbeOut(attempt=2))
     )

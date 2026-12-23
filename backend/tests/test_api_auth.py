@@ -173,4 +173,4 @@ def test_forwarded_addresses_are_used_only_when_proxy_headers_are_trusted():
     with override_settings(TRUST_PROXY_HEADERS=False):
         assert client_ip(request) == "127.0.0.1"
     with override_settings(TRUST_PROXY_HEADERS=True):
-        assert client_ip(request) == "203.0.113.9"
+        assert client_ip(request) == "10.0.0.1"

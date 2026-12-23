@@ -105,4 +105,4 @@ Per repeat (tasks/s, then claim p99 ms):
 - No-op handlers. Real steps add their own time, and a step that calls out to other systems is limited by
   those systems, not by the engine.
 - No API, web or end-to-end latency was measured here. `make e2e` checks behaviour, not speed.
-- The raw JSON files are in `bench-results/`, which is git-ignored. Regenerate them with `make bench`.
+- The raw JSON for these runs is in `bench-results/`. Regenerate it with `make bench`.

@@ -17,6 +17,6 @@ web/node_modules/
 web/dist/
 
 # Local output
-bench-results/
 *.log
 .DS_Store
+.vercel

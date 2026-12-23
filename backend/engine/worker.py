@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.conf import settings
-from django.db import DatabaseError, connection
+from django.db import DatabaseError, InterfaceError, OperationalError, connection
 
 from .codec import CodecError, decode, encode
 from .context import LeaseState, StepContext
@@ -157,6 +157,13 @@ def _commit(claim: Claim, *, output: Any, encoded: Any, outbox: Any) -> str:
         return commit_success(claim, output=output, encoded=encoded, outbox=outbox)
     except RoutingError as exc:
         return commit_failure(claim, error=str(exc), permanent=True)
+    except (OperationalError, InterfaceError):
+        raise  # the database is unreachable: let the lease expire and another attempt commit
+    except Exception as exc:
+        # The handler already ran. Re-running it cannot change a bad timer value or an
+        # unstorable result, so record the failure once.
+        logger.warning("commit of step %s failed: %s", claim.step, _describe(exc))
+        return commit_failure(claim, error=f"commit failed: {_describe(exc)}", permanent=True)
 
 
 @dataclass

@@ -6,7 +6,7 @@ import pytest
 from django.db import connection
 from engine import events as ev
 from engine.errors import RunNotActive, SignalNotExpected
-from engine.models import Attempt, Event, Run, RunStatus, Signal
+from engine.models import Attempt, Event, Run, RunStatus
 from engine.runtime import cancel_run, create_run, deliver_signal
 from engine.worker import drain
 
@@ -105,8 +105,11 @@ def test_cancel_and_signal_racing_on_a_waiting_run_resolve_cleanly(attempt):
     results, errors = run_in_threads(operate, 2)
     expected = (RunNotActive, SignalNotExpected)
     assert all(isinstance(error, expected) for error in errors), errors
-    final = Run.objects.get(pk=run.id)
-    assert final.status in {RunStatus.CANCELLED, RunStatus.QUEUED, RunStatus.SUCCEEDED}
-    accepted = Signal.objects.filter(run=run).count()
-    assert accepted <= 1
+    # The cancel must take effect whichever order the two landed in.
+    done = {result[0] for result in results if result}
+    assert "cancel" in done, errors
+    assert Run.objects.get(pk=run.id).status == RunStatus.CANCELLED
+    seen = list(Event.objects.filter(run=run).values_list("type", flat=True))
+    signalled = "signal" in done
+    assert (ev.SIGNAL_RECEIVED in seen) == signalled
     assert_history_is_consistent(run.id)

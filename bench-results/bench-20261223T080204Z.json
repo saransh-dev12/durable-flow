@@ -1,0 +1,288 @@
+{
+  "machine": {
+    "cpu": "Apple M5",
+    "logical_cpus": 10,
+    "memory_gb": 16.0,
+    "os": "macOS-27.0.1-arm64-arm-64bit",
+    "python": "3.12.16",
+    "django": "5.2.20",
+    "postgres": "16.16",
+    "database_host": "localhost:55434",
+    "measured_at_utc": "2026-12-23T08:03:43+00:00"
+  },
+  "runs_per_measurement": 500,
+  "summary": [
+    {
+      "workers": 1,
+      "repeats": 3,
+      "median_tasks_per_second": 130.9,
+      "median_claim_p50_ms": 3.296,
+      "median_claim_p95_ms": 4.079,
+      "median_claim_p99_ms": 5.809,
+      "all_checks_passed": true
+    },
+    {
+      "workers": 4,
+      "repeats": 3,
+      "median_tasks_per_second": 379.7,
+      "median_claim_p50_ms": 4.429,
+      "median_claim_p95_ms": 6.215,
+      "median_claim_p99_ms": 7.907,
+      "all_checks_passed": true
+    },
+    {
+      "workers": 8,
+      "repeats": 3,
+      "median_tasks_per_second": 568.1,
+      "median_claim_p50_ms": 5.884,
+      "median_claim_p95_ms": 7.472,
+      "median_claim_p99_ms": 9.974,
+      "all_checks_passed": true
+    }
+  ],
+  "measurements": [
+    {
+      "workers": 1,
+      "repeat": 1,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 11.819,
+      "tasks_per_second": 126.9,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 3.458,
+        "p50": 3.296,
+        "p95": 4.397,
+        "p99": 7.525,
+        "max": 41.186
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 1,
+      "repeat": 2,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 11.462,
+      "tasks_per_second": 130.9,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 3.326,
+        "p50": 3.308,
+        "p95": 4.079,
+        "p99": 4.912,
+        "max": 24.441
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 1,
+      "repeat": 3,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 10.778,
+      "tasks_per_second": 139.2,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 3.197,
+        "p50": 2.982,
+        "p95": 4.04,
+        "p99": 5.809,
+        "max": 104.936
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 4,
+      "repeat": 1,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 3.95,
+      "tasks_per_second": 379.7,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 4.7,
+        "p50": 4.429,
+        "p95": 6.215,
+        "p99": 7.907,
+        "max": 42.393
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 4,
+      "repeat": 2,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 4.099,
+      "tasks_per_second": 365.9,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 4.854,
+        "p50": 4.621,
+        "p95": 6.346,
+        "p99": 9.501,
+        "max": 32.892
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 4,
+      "repeat": 3,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 3.764,
+      "tasks_per_second": 398.5,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 4.579,
+        "p50": 4.005,
+        "p95": 5.589,
+        "p99": 7.218,
+        "max": 122.129
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 8,
+      "repeat": 1,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 2.625,
+      "tasks_per_second": 571.3,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 6.19,
+        "p50": 5.884,
+        "p95": 7.472,
+        "p99": 9.974,
+        "max": 37.271
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 8,
+      "repeat": 2,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 2.641,
+      "tasks_per_second": 568.1,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 6.311,
+        "p50": 5.679,
+        "p95": 7.27,
+        "p99": 9.91,
+        "max": 107.5
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    },
+    {
+      "workers": 8,
+      "repeat": 3,
+      "runs": 500,
+      "tasks": 1500,
+      "elapsed_seconds": 2.762,
+      "tasks_per_second": 543.1,
+      "claim_latency_ms": {
+        "samples": 1500,
+        "mean": 6.613,
+        "p50": 5.976,
+        "p95": 8.616,
+        "p99": 13.28,
+        "max": 54.821
+      },
+      "outcomes": {
+        "advanced": 1000,
+        "completed": 500
+      },
+      "verified": {
+        "runs_succeeded": 500,
+        "claims_equal_attempts": true,
+        "tasks_with_retries": 0,
+        "stale_commits": 0
+      },
+      "ok": true
+    }
+  ]
+}

@@ -39,8 +39,8 @@ first. The Vercel deployment uses the second, and the section on deployment expl
 ## Guarantees
 
 - **At-least-once execution.** A step handler can run more than once. A worker can die after its side
-  effects and before its commit, and the step is then retried. Handlers must be idempotent. Use the run id
-  and step name as the idempotency key for any external call.
+  effects and before its commit, and the step is then retried. Handlers must be idempotent. Use
+  `ctx.idempotency_key` (run id and task id, stable across retries of one step visit) as the idempotency key for any external call.
 - **Exactly-once state transitions.** A transition commits at most once per claim. A commit must present the
   current fencing token and the live task, under row locks. A stale or duplicate commit is refused and
   recorded as `commit.rejected_stale`.
@@ -68,7 +68,7 @@ are not guaranteed.
 | A signal arrives before the run waits for it | It is buffered if the workflow can still reach that signal. Otherwise the request gets 409. | `test_signals.py` |
 | Several workers poll at once | Claims use `SKIP LOCKED`, so each task is claimed by one worker at a time. | `test_concurrency.py` (8 threads, 40 runs) |
 | The database is unavailable | Requests fail. Transactions mean no partial transition is written. Workers retry on the next poll. | Not tested with a real outage. |
-| Ticks stop arriving (serverless deployment) | Timers and retries wait for the next tick. The delay is at most the schedule interval. | Not tested in production. |
+| Ticks stop arriving (serverless deployment) | Timers and retries wait for the next tick. The delay depends on the scheduler; GitHub can run scheduled workflows late. | Not tested in production. |
 
 ## Run it locally with Docker Compose
 
@@ -165,7 +165,11 @@ Serverless changes how steps run, and the difference matters:
 
 - **No worker stays alive between requests.** Steps run in two places: a bounded tick after write
   requests (`INLINE_TICK_AFTER_WRITE=1`), and the scheduled workflow `.github/workflows/tick.yml`, which calls
-  `POST /api/tick` every five minutes at best. A timer or retry can fire up to one schedule interval late.
+  `POST /api/tick` every five minutes at best. A timer or retry fires on the next tick, and GitHub can run scheduled
+  workflows later than asked.
+- **The tick budget is checked between tasks, not during one.** A handler that runs longer than the
+  function's `maxDuration` is killed and retried, and never completes on Vercel.
+- **The demo viewer can read every run**, including inputs and signal payloads. Enter synthetic data only.
   Timers have no finer precision than that.
 - **Each tick is bounded** by `TICK_BUDGET_SECONDS`, `TICK_MAX_TASKS` and the function's `maxDuration`
   (30 seconds in `vercel.json`).

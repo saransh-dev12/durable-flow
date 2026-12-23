@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import types
 import typing
 from typing import Any, Union
@@ -84,7 +85,7 @@ def encode(tp: Any, value: Any) -> Any:
     if tp is str:
         if not isinstance(value, str):
             raise _mismatch(tp, value)
-        return value
+        return _storable_text(value)
     if tp is bool:
         if type(value) is not bool:
             raise _mismatch(tp, value)
@@ -96,7 +97,7 @@ def encode(tp: Any, value: Any) -> Any:
     if tp is float:
         if type(value) not in (int, float):
             raise _mismatch(tp, value)
-        return float(value)
+        return _storable_float(float(value))
     raise CodecError(f"unsupported type {type_name(tp)}")
 
 
@@ -129,7 +130,7 @@ def decode(tp: Any, data: Any) -> Any:
     if tp is str:
         if not isinstance(data, str):
             raise _mismatch(tp, data)
-        return data
+        return _storable_text(data)
     if tp is bool:
         if type(data) is not bool:
             raise _mismatch(tp, data)
@@ -141,7 +142,7 @@ def decode(tp: Any, data: Any) -> Any:
     if tp is float:
         if type(data) not in (int, float):
             raise _mismatch(tp, data)
-        return float(data)
+        return _storable_float(float(data))
     raise CodecError(f"unsupported type {type_name(tp)}")
 
 
@@ -174,9 +175,23 @@ def _single_member(tp: Any, members: tuple[Any, ...]) -> Any:
 
 def _json_checked(value: Any) -> Any:
     try:
-        json.dumps(value)
+        text = json.dumps(value, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise CodecError(f"value is not JSON-serializable: {exc}") from exc
+    if "\\u0000" in text:
+        raise CodecError("text must not contain NUL characters")
+    return value
+
+
+def _storable_text(value: str) -> str:
+    if "\x00" in value:
+        raise CodecError("text must not contain NUL characters")
+    return value
+
+
+def _storable_float(value: float) -> float:
+    if not math.isfinite(value):
+        raise CodecError("number must be finite")
     return value
 
 
